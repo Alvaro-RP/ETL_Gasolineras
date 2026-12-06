@@ -221,3 +221,48 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ============================================================
+# ETL Gasolineras - CUNEF Universidad
+# Exclusiones específicas del proyecto
+# ============================================================
+
+# Directorios de datos
+raw/
+data/
+bronze/
+silver/
+gold/
+
+# Ficheros de datos de origen y exportaciones
+*.csv
+*.json
+*.parquet
+*.geoparquet
+*.geojson
+*.xlsx
+*.xls
+*.zip
+*.gz
+
+# Configuración local y credenciales
+.env.*
+!.env.example
+.databrickscfg
+credentials.json
+secrets.json
+secrets/
+*.pem
+*.key
+
+# Archivos temporales del sistema
+.DS_Store
+Thumbs.db
+*.tmp
+
+# Borradores locales de documentación
+README_Borrador.md
+README_ETL_Gasolineras_Borrador.docx
+
+# Conservar la configuración de salidas de Databricks
+!.databricks/commit_outputs
