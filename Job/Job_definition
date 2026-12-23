@@ -1,0 +1,131 @@
+{
+  "name": "ETL_Gasolineras",
+  "email_notifications": {
+    "no_alert_for_skipped_runs": false
+  },
+  "webhook_notifications": {},
+  "timeout_seconds": 0,
+  "max_concurrent_runs": 1,
+  "tasks": [
+    {
+      "task_key": "bronze",
+      "run_if": "ALL_SUCCESS",
+      "notebook_task": {
+        "notebook_path": "/Workspace/Users/a.rodriguezprada@cunef.edu/ETL_Gasolineras/Notebooks/01_extraccion_bronze",
+        "source": "WORKSPACE"
+      },
+      "timeout_seconds": 0,
+      "email_notifications": {},
+      "webhook_notifications": {},
+      "disabled": false
+    },
+    {
+      "task_key": "silver",
+      "depends_on": [
+        {
+          "task_key": "bronze"
+        }
+      ],
+      "run_if": "ALL_SUCCESS",
+      "notebook_task": {
+        "notebook_path": "/Workspace/Users/a.rodriguezprada@cunef.edu/ETL_Gasolineras/Notebooks/03_transformacion_silver",
+        "source": "WORKSPACE"
+      },
+      "timeout_seconds": 0,
+      "email_notifications": {},
+      "webhook_notifications": {},
+      "disabled": false
+    },
+    {
+      "task_key": "dimensiones",
+      "depends_on": [
+        {
+          "task_key": "silver"
+        }
+      ],
+      "run_if": "ALL_SUCCESS",
+      "notebook_task": {
+        "notebook_path": "/Workspace/Users/a.rodriguezprada@cunef.edu/ETL_Gasolineras/Notebooks/05_dimensiones_gold",
+        "source": "WORKSPACE"
+      },
+      "timeout_seconds": 0,
+      "email_notifications": {},
+      "webhook_notifications": {},
+      "disabled": false
+    },
+    {
+      "task_key": "hechos",
+      "depends_on": [
+        {
+          "task_key": "dimensiones"
+        }
+      ],
+      "run_if": "ALL_SUCCESS",
+      "notebook_task": {
+        "notebook_path": "/Workspace/Users/a.rodriguezprada@cunef.edu/ETL_Gasolineras/Notebooks/06_hechos_gold",
+        "source": "WORKSPACE"
+      },
+      "timeout_seconds": 0,
+      "email_notifications": {},
+      "webhook_notifications": {},
+      "disabled": false
+    },
+    {
+      "task_key": "calidad",
+      "depends_on": [
+        {
+          "task_key": "hechos"
+        }
+      ],
+      "run_if": "ALL_SUCCESS",
+      "notebook_task": {
+        "notebook_path": "/Workspace/Users/a.rodriguezprada@cunef.edu/ETL_Gasolineras/Notebooks/07_calidad_gold",
+        "source": "WORKSPACE"
+      },
+      "timeout_seconds": 0,
+      "email_notifications": {},
+      "webhook_notifications": {},
+      "disabled": false
+    },
+    {
+      "task_key": "negocio",
+      "depends_on": [
+        {
+          "task_key": "calidad"
+        }
+      ],
+      "run_if": "ALL_SUCCESS",
+      "notebook_task": {
+        "notebook_path": "/Workspace/Users/a.rodriguezprada@cunef.edu/ETL_Gasolineras/Notebooks/08_consultas_negocio",
+        "source": "WORKSPACE"
+      },
+      "timeout_seconds": 0,
+      "email_notifications": {},
+      "webhook_notifications": {},
+      "disabled": false
+    }
+  ],
+  "queue": {
+    "enabled": true
+  },
+  "parameters": [
+    {
+      "name": "catalogo",
+      "default": "workspace"
+    },
+    {
+      "name": "esquema",
+      "default": "etl_gasolineras"
+    },
+    {
+      "name": "fecha_historico",
+      "default": "2026-11-03"
+    },
+    {
+      "name": "fecha_proceso",
+      "default": "2026-12-03"
+    }
+  ],
+  "performance_target": "PERFORMANCE_OPTIMIZED",
+  "parent_path": "/Workspace/Users/a.rodriguezprada@cunef.edu"
+}
