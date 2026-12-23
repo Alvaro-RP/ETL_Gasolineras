@@ -1,13 +1,15 @@
 # ETL Gasolineras — España
 
 ## Trabajo 1 · Pipeline de ingesta y calidad del dato
+## Trabajo 2 · Modelo dimensional y arquitectura lakehouse
 
 **Universidad:** CUNEF Universidad  
 **Máster:** Máster Universitario en Ciencia de Datos e Inteligencia Artificial  
 **Asignatura:** Extracción, Transformación y Carga (ETL)  
 **Curso académico:** 2026–2027  
 **Integrantes:** Álvaro Rodriguez Prada e Isaac Parro Capdevila  
-**Fecha de entrega:** 08/12/2026
+**Fecha de entrega trabajo 1:** 08/12/2026  
+**Fecha del Trabajo 2:** 23/12/2026
 
 ---
 
@@ -17,9 +19,11 @@ El proyecto consiste en el desarrollo de un pipeline ETL sobre las estaciones de
 
 Se utilizan tres fuentes de datos abiertas: MITECO, OpenStreetMap y Overture Maps.
 
-El proyecto se desarrolla en Databricks Free Edition mediante Python, PySpark, SQL y Delta Lake, siguiendo una arquitectura lakehouse con las capas Bronze y Silver.
+El proyecto se desarrolla en Databricks Free Edition mediante Python, PySpark, SQL y Delta Lake, siguiendo una arquitectura lakehouse con las capas Bronze, Silver y Gold.  
 
-El objetivo del Trabajo 1 es realizar la extracción, ingesta, perfilado, limpieza y evaluación de la calidad de los datos, preparando una base para el modelo dimensional que se desarrollará en el Trabajo 2.
+El objetivo del Trabajo 1 es realizar la extracción, ingesta, perfilado, limpieza y evaluación de la calidad de los datos, preparando una base para el modelo dimensional del Trabajo 2.  
+
+El Trabajo 2 construye la capa Gold mediante un modelo dimensional, incorpora carga incremental e idempotente, controles de calidad y orquestación del pipeline con Databricks Jobs, y responde a las preguntas de negocio.  
 
 ### Preguntas de negocio
 
@@ -29,7 +33,7 @@ El objetivo del Trabajo 1 es realizar la extracción, ingesta, perfilado, limpie
 4. ¿Qué diferencias de cobertura y calidad hay entre proveedores?
 5. ¿Qué marcas tienen precios más competitivos?
 
-Estas preguntas se abordarán en el Trabajo 2.
+Estas preguntas se abordan en el Trabajo 2 (apartado 8). Para la primera se agrupa por provincia y código de comunidad autónoma, sin calcular una media autonómica independiente; para la quinta se comparan los rótulos normalizados, que no siempre equivalen a grupos empresariales.  
 
 ---
 
@@ -157,7 +161,7 @@ En Silver se preparan atributos normalizados para facilitar el cruce entre prove
 - `codigo_postal`: código postal de cinco cifras, cuando está disponible.
 - `latitud` y `longitud`: coordenadas geográficas en formato double.
 
-La identificación de estaciones equivalentes entre proveedores se abordará en el Trabajo 2.
+El Trabajo 2 no realiza la identificación de estaciones equivalentes entre proveedores. El modelo dimensional de precios se construye con MITECO; OpenStreetMap y Overture se utilizan para comparar la cobertura y calidad de cada fuente.  
 
 ---
 
@@ -207,7 +211,7 @@ Una vez generados los archivos RAW, se conservaron como datos de entrada del pip
 
 Se comprobó mediante SHA-256 que los cinco archivos del ZIP coincidían con los almacenados en el volumen RAW de Databricks.
 
-La procedencia de los archivos y sus huellas SHA-256 se detallan en el Anexo B de la memoria.
+La procedencia de los archivos y sus huellas SHA-256 se detallan en el Anexo B de la memoria del Trabajo 1.  
 
 Los datos se mantienen fuera del repositorio Git.
 
@@ -242,14 +246,20 @@ Es importante mantener los nombres de los archivos y las rutas, ya que son utili
 | 3 | `02_perfilado` | Perfilado inicial y diagnóstico de calidad. |
 | 4 | `03_transformacion_silver` | Limpieza, normalización, deduplicación y cuarentena. |
 | 5 | `04_metricas_calidad` | Cálculo y comparación de métricas de calidad. |
+| 6 | `05_dimensiones_gold` | Creación de dimensiones Gold y demostración SCD tipo 2. |
+| 7 | `06_hechos_gold` | Carga incremental e idempotente de la tabla de hechos. |
+| 8 | `07_calidad_gold` | Controles de calidad de la capa Gold. |
+| 9 | `08_consultas_negocio` | Consultas SQL y tabla de cobertura de fuentes. |
 
-El notebook `00_config` debe ejecutarse antes de subir los archivos RAW. Una vez realizada la carga de los archivos, se continúa con los notebooks del 01 al 04.
+
+El notebook `00_config` debe ejecutarse antes de subir los archivos RAW. Una vez realizada la carga de los archivos, se continúa con los notebooks del 01 al 08.  
 
 Cada notebook debe ejecutarse de principio a fin mediante Run all antes de continuar con el siguiente.
 
-Los notebooks del 01 al 04 incorporan `%run ./00_config` para reutilizar la configuración común.
+Los notebooks 02 y 04 incorporan `%run ./00_config` para reutilizar la configuración común. Los notebooks 01 y 03 leen los parámetros de catálogo y esquema directamente mediante widgets, al igual que los notebooks 05 al 08. 
+Alternativamente, para ejecutar el flujo principal del Trabajo 2 se utiliza el Job descrito en el apartado 7, después de configurar el entorno y cargar los archivos RAW. Los notebooks de perfilado y métricas del Trabajo 1 (02 y 04) se ejecutan por separado.  
 
-El flujo del proyecto es:
+El flujo del Trabajo 1 es:
 
 ```text
 MITECO / OpenStreetMap / Overture Maps
@@ -275,6 +285,8 @@ MITECO / OpenStreetMap / Overture Maps
      Métricas de calidad
      (Bronze vs. Silver)
 ```
+
+En el Trabajo 2 se amplía hasta la capa Gold, los controles de calidad y el consumo, tal como se muestra en el diagrama de arquitectura del apartado 9.  
 
 ### 3.6. Extracción alternativa de MITECO
 
@@ -337,7 +349,7 @@ Se conserva la estructura de los datos de entrada en la medida de lo posible y s
 - `_ingest_ts`: fecha y hora de ingesta.
 - `_source_file`: identificación del archivo de origen.
 
-La carga se realiza mediante escritura controlada en Delta, utilizando `overwrite` y `replaceWhere` para el histórico de MITECO.
+La carga se realiza mediante escritura controlada en Delta, utilizando `overwrite` y `replaceWhere` para el histórico de MITECO. La tabla `bronze_miteco_hist` está particionada físicamente por `_fecha_historico`.
 
 La idempotencia se comprueba mediante recuentos y comparación del contenido con versiones anteriores de las tablas Delta, excluyendo `_ingest_ts`.
 
@@ -401,6 +413,8 @@ La capa Silver está formada por cuatro tablas:
 | `silver_osm_estaciones` | 11.099 |
 | `silver_overture_estaciones` | 20.310 |
 | **Total** | **54.445** |
+
+Las tablas Silver se cargan mediante `overwrite`. La tabla `silver_miteco_hist` está particionada físicamente por `fecha_precio`.  
 
 Los registros que no pueden corregirse de forma fiable se almacenan en las tablas de cuarentena, conservando las columnas originales, el motivo y la fecha de ingesta.
 
@@ -467,7 +481,7 @@ Los resultados completos del perfilado, las reglas de limpieza, la cuarentena y 
 
 ### 3.11. Comprobación de las tablas
 
-El pipeline genera un total de 12 tablas Delta:
+El pipeline del Trabajo 1 genera un total de 12 tablas Delta:  
 
 | Tipo de tabla | Número |
 |---|---:|
@@ -476,6 +490,8 @@ El pipeline genera un total de 12 tablas Delta:
 | Cuarentena | 2 |
 | Métricas de calidad | 1 |
 | **Total** | **12** |
+
+El Trabajo 2 añade siete tablas Delta (ver apartado 6), por lo que, tras ejecutar los nueve notebooks, se obtienen 19 tablas en total.  
 
 Una vez finalizada la ejecución, se pueden consultar las tablas generadas mediante SQL:
 
@@ -503,17 +519,17 @@ Los notebooks incluyen las salidas guardadas de ejecución como evidencia de los
 
 ## 4. Parámetros de configuración
 
-La configuración general del entorno se establece en el notebook `00_config`. Los parámetros específicos de extracción de MITECO se encuentran en `01_extraccion_bronze`.
+La configuración general del entorno se establece en el notebook `00_config`. Los parámetros específicos de extracción de MITECO se encuentran en `01_extraccion_bronze`. En el Trabajo 2 se utilizan widgets para que el Job pueda transmitir los parámetros a los notebooks que ejecuta.  
 
 | Parámetro | Valor |
 |---|---|
-| Catálogo | `workspace` |
-| Esquema | `etl_gasolineras` |
+| Catálogo (`catalogo`) | `workspace` |
+| Esquema (`esquema`) | `etl_gasolineras` |
 | Volumen de datos de entrada | `raw` |
 | Volumen auxiliar | `ops` |
 | Ruta RAW | `/Volumes/workspace/etl_gasolineras/raw` |
 | Ruta OPS | `/Volumes/workspace/etl_gasolineras/ops` |
-| Fecha de los datos actuales de referencia | `2026-12-03` |
+| Fecha de los datos actuales de referencia (`fecha_proceso`) | `2026-12-03` |
 | Parámetro `fecha_historico` | `2026-11-03` |
 | Timeout de la API | 10 segundos |
 | Máximo de intentos | 4 |
@@ -527,11 +543,13 @@ El parámetro `fecha_historico` permite seleccionar la fecha correspondiente al 
 
 Si se modifica este parámetro, debe disponerse del archivo histórico correspondiente.
 
+El parámetro `fecha_proceso` selecciona el nombre del archivo de respaldo actual en el notebook 01 y se recibe en los notebooks 05 al 08. Las rutas RAW y OPS se construyen a partir del catálogo y esquema parametrizados. Para las fechas de entrega se conservan los valores de la tabla; el calendario Gold cubre 2026 y no se garantiza la ejecución con fechas arbitrarias sin disponer de los datos correspondientes.  
+
 Los límites geográficos utilizados constituyen una aproximación rectangular al territorio español, incluyendo Canarias. No equivalen a una validación exacta de las fronteras nacionales.
 
 Para reproducir los resultados de la entrega se deben mantener las fechas de referencia y utilizar los archivos RAW proporcionados, teniendo en cuenta que una respuesta satisfactoria de la API podría actualizar los datos actuales y que las métricas de actualidad pueden variar con la fecha de ejecución.
 
-No se utilizan rutas personales ni credenciales almacenadas en los notebooks.
+No se utilizan rutas personales ni credenciales almacenadas en los notebooks. La definición JSON exportada del Job contiene las rutas del Workspace, que deben adaptarse al recrearlo en otra cuenta. 
 
 ---
 
@@ -546,7 +564,17 @@ ETL_Gasolineras/
 │   ├── 01_extraccion_bronze.ipynb
 │   ├── 02_perfilado.ipynb
 │   ├── 03_transformacion_silver.ipynb
-│   └── 04_metricas_calidad.ipynb
+|   ├── 04_metricas_calidad.ipynb
+|   ├── 05_dimensiones_gold.ipynb
+|   ├── 06_hechos_gold.ipynb
+|   ├── 07_calidad_gold.ipynb
+|   └── 08_consultas_negocio.ipynb
+├── docs/  
+|   ├── arquitectura_etl_gasolineras.png
+|   ├── ETL Gasolineras diagrama.png
+|   ├── ETL Gasolineras Job.png
+|   ├── job_definition.json
+|   └── consultas_negocio.sql
 ├── src/
 │   └── extraccion_miteco_local.py
 ├── .gitignore
@@ -559,7 +587,13 @@ ETL_Gasolineras/
 | `01_extraccion_bronze.ipynb` | Extracción, ingesta, trazabilidad e idempotencia. |
 | `02_perfilado.ipynb` | Perfilado inicial y diagnóstico de calidad. |
 | `03_transformacion_silver.ipynb` | Reglas de limpieza, normalización, restricciones y cuarentena. |
-| `04_metricas_calidad.ipynb` | Métricas de calidad antes y después de la transformación. |
+| `04_metricas_calidad.ipynb` | Métricas de calidad antes y después de la transformación. |  
+| `05_dimensiones_gold.ipynb` | Dimensiones de fecha, carburante y estación, y prueba SCD2. |
+| `06_hechos_gold.ipynb` | Tabla de hechos, carga incremental y prueba de idempotencia. |
+| `07_calidad_gold.ipynb` | Controles automáticos de calidad Gold. |
+| `08_consultas_negocio.ipynb` | Consultas SQL y agregado de cobertura. |
+| `docs/` | Arquitectura, definición y capturas del Job, y consultas SQL. |
+| `src/extraccion_miteco_local.py` | Script auxiliar de extracción local de MITECO. |
 | `src/extraccion_miteco_local.py` | Script auxiliar de extracción local de MITECO. |
 | `.gitignore` | Exclusión de datos, credenciales y archivos innecesarios. |
 | `.databricks/commit_outputs` | Configuración para conservar las salidas de los notebooks. |
@@ -570,6 +604,103 @@ Los archivos de datos se proporcionan mediante OneDrive y no se almacenan direct
 El repositorio mantiene el historial de contribuciones de ambos integrantes.
 
 La versión correspondiente al Trabajo 1 se identificará mediante la etiqueta `entrega-t1`.
+
+La versión correspondiente al Trabajo 2 se identifica mediante la etiqueta `entrega-t2`. El historial Delta de la prueba de idempotencia se conserva en las salidas de 06 y 07 y en el anexo A de la memoria del Trabajo 2.
+
+---
+
+## 6. Gold (Trabajo 2)
+
+### 6.1. Diseño dimensional
+
+Proceso: observación de precios de carburantes. Grano: una fila por estación (IDEESS), fecha y código de carburante. Matriz bus:
+
+| Proceso | dim_fecha | dim_carburante | dim_estacion |
+|---|---|---|---|
+| Observación de precios | X | X | X |
+
+| Tabla | Grano | Filas | Carga |
+|---|---|---:|---|
+| `dim_fecha` | día | 366 | sequence + explode, overwrite |
+| `dim_carburante` | código de carburante | 3 | catálogo fijo, overwrite |
+| `dim_estacion` | IDEESS + inicio de vigencia | 11.640 | inicial + MERGE SCD1/SCD2 |
+| `fact_precios` | IDEESS + fecha + carburante | 46.072 | inicial + MERGE incremental |
+| `dim_estacion_scd2_demo` | versión de una estación de prueba | 3 | base reconstruida + MERGE |
+| `calidad_gold` | control por ejecución | 30 por ejecución | append |
+| `gold_cobertura_fuentes` | proveedor | 3 | overwrite |
+
+Fecha y carburante se consideran atributos estáticos en este alcance; todas las dimensiones tienen SK deterministas con xxhash64 de la clave de negocio (más valido_desde para estación) y miembro desconocido -1. Fecha incluye año, trimestre, mes, semana, día de semana y fin de semana; no incluye calendario de festivos. Estación conserva IDEESS, rótulo, ubicación y horario. Rótulo SCD2; geografía y horario SCD1 (último dato conocido, no histórico). No se necesitan dimensiones junk, role-playing ni degeneradas. El precio unitario EUR/l es no aditivo: AVG, MIN y MAX; SUM de precios solo como control técnico. Los recuentos de observaciones son aditivos entre grupos disjuntos; contar estaciones requiere COUNT(DISTINCT ideess).
+
+### 6.2. SCD2 y carga de hechos
+
+05 carga 11.463 estaciones históricas + desconocida; incorpora 176 altas de diciembre. Hay 11.397 IDEESS comunes y 66 solo históricos, sin cambios reales de rótulo. El SCD2 usa valido_desde, valido_hasta (9999-12-31 si vigente) y es_actual. Se cierra la versión previa el día anterior al cambio y se inserta la nueva. La demostración aislada cambia el rótulo de la estación 1 de EUSKOIL-STAR PETROLEUM a MARCA LOCAL SIMULADA el 03/12: 3 filas con miembro -1, una versión anterior y una versión simulada de la estación; repetir el lote mantiene tres filas. La simulación no modifica los hechos de producción.
+
+06 convierte cada fila de precio MITECO en dos observaciones, una por carburante, y enlaza las SK por clave de negocio y fecha de vigencia inclusiva (`fecha BETWEEN valido_desde AND valido_hasta`). Usa -1 si no resuelve una dimensión. MERGE sobre (ideess, fecha, codigo_carburante), actualiza únicamente si cambian claves o precio con comparación null-safe, e inserta nuevas filas. Carga inicial 22.926; lote actual 23.146; total 46.072. Repetir el lote actual: 0 insertadas, 0 actualizadas, 46.072 filas. Evidencia: historial Delta y comprobaciones en [notebook 06](Notebooks/06_hechos_gold.ipynb) y [notebook 07](Notebooks/07_calidad_gold.ipynb); la captura se incluye en el anexo A de la memoria.
+
+| Fecha | Carburante | Filas | Precios informados | Nulos | Media EUR/l |
+|---|---|---:|---:|---:|---:|
+| 03/11 | Gasóleo A | 11.463 | 11.245 | 218 | 1,895 |
+| 03/11 | Gasolina 95 E5 | 11.463 | 10.897 | 566 | 1,718 |
+| 03/12 | Gasóleo A | 11.573 | 11.343 | 230 | 1,703 |
+| 03/12 | Gasolina 95 E5 | 11.573 | 10.988 | 585 | 1,472 |
+| Total | | 46.072 | 44.473 | 1.599 | — |
+
+07 ejecuta 30 controles: 24 OK, 6 INFO, 0 ERROR en las salidas guardadas. No hay duplicados de grano, huérfanos, referencias a simulación, intervalos solapados ni discrepancias de recuentos o sumas con Silver. Los nulos de precio se conservan. Calidad se registra por ejecución (append), por lo que la idempotencia demostrada corresponde a la carga de hechos y al lote SCD2, no a todas las tablas de auditoría.
+
+---
+
+## 7. Orquestación del pipeline (Trabajo 2)
+
+Importar como referencia [job_definition.json](docs/job_definition.json) o crear el Job en Jobs & Pipelines con las seis tareas siguientes, en Serverless y dependencias ALL_SUCCESS. Al recrearlo, adaptar las rutas de notebooks del Workspace a las de la cuenta que lo ejecute; la definición exportada contiene las rutas del autor. Añadir los cuatro parámetros del apartado 4 y pulsar Run now después de preparar RAW.
+
+| Tarea | Notebook | Dependencia |
+|---|---|---|
+| bronze | 01_extraccion_bronze | — |
+| silver | 03_transformacion_silver | bronze |
+| dimensiones | 05_dimensiones_gold | silver |
+| hechos | 06_hechos_gold | dimensiones |
+| calidad | 07_calidad_gold | hechos |
+| negocio | 08_consultas_negocio | calidad |
+
+Alternativamente, ejecutar los seis notebooks en dicho orden mediante Run all. Para reproducir también los diagnósticos de T1, ejecutar 02 después de 01 y 04 después de 03. 00 se ejecuta antes de cargar los RAW; 01 y 03 leen sus propios widgets. 02 y 04 reutilizan la configuración común.
+
+Dos ejecuciones manuales del 23/12/2026 finalizaron correctamente: 11:49 (6 min 35 s; run 749589837761904) y 12:57 (6 min 59 s; run 415042233961001). La tarea 07 detiene la cadena ante un control ERROR. Evidencias: [grafo](docs/ETL%20Gasolineras%20diagrama.png) y [ejecuciones](docs/ETL%20Gasolineras%20Job.png).
+
+---
+
+## 8. Consultas de negocio (Trabajo 2)
+
+Las consultas completas se recogen en el [notebook 08](Notebooks/08_consultas_negocio.ipynb) y [consultas_negocio.sql](docs/consultas_negocio.sql). El SQL independiente usa los valores de entrega y requiere el modelo Gold y la tabla de cobertura ya creados.
+
+| Pregunta | Técnica y resultado | Interpretación |
+|---|---|---|
+| 1. Precios por provincia | JOIN + AVG por provincia, código CCAA y carburante. Gasóleo: Baleares 1,787; Las Palmas 1,593 €/l. Gasolina: Melilla 1,576; Las Palmas 1,410. | Existe dispersión territorial; Melilla tiene solo 12 precios. El código CCAA acompaña la provincia, no se calcula una media autonómica independiente. |
+| 2. Cambio entre fechas | LAG: gasóleo 1,895 → 1,703 (−10,1 %); gasolina 1,718 → 1,472 (−14,3 %). | El descenso es similar en las estaciones con precio en ambas fechas. Son dos instantáneas, no una tendencia continua. |
+| 3. Distribución geográfica | COUNT(DISTINCT ideess): 11.573 estaciones con registros el 03/12. Madrid 897, Barcelona 800, Valencia 652, Alicante 479 y Murcia 471. | Las cinco concentran el 28,5 %; no mide suficiencia de oferta sin población o superficie. |
+| 4. Cobertura | gold_cobertura_fuentes: MITECO 11.573, OSM 11.099, Overture 20.310. Coordenadas 100 % en las tres; rótulo 100 %, 95,5 %, 43,1 %. | Recuentos de cada fuente, no equivalencias de estaciones; rótulo/nombre/marca no son idénticos. OSM y Overture registran antigüedad >365 días en torno al 47,8 % y 31,9 % en las salidas guardadas; puede cambiar con la fecha. |
+| 5. Rótulos competitivos e histórico | AVG por rótulo y carburante (≥100 precios informados). PLENERGY, PETROPRIX y BALLENOIL entre los más baratos; CEPSA entre los más caros. SCD2: 0 de 46.072 hechos con rótulo real distinto del actual. | Comparación de rótulos, no grupos empresariales. El escenario aislado prueba la atribución temporal del precio a la versión vigente sin alterar datos reales. |
+
+---
+
+## 9. Arquitectura y limitaciones
+
+![Arquitectura lakehouse](docs/arquitectura_etl_gasolineras.png)
+
+El diagrama representa las fuentes, el almacenamiento RAW en Unity Catalog, las tablas Bronze y Silver, el modelo en estrella de Gold y el consumo de los resultados, junto con las seis tareas del Job.
+
+Se adopta un enfoque ELT dentro del lakehouse: se conservan los archivos de entrada y se cargan las tablas Delta antes de realizar transformaciones con Spark. Se utilizan lotes (batch) porque los datos corresponden a instantáneas de fechas conocidas, no a un flujo continuo de eventos. Las capas Medallion separan la trazabilidad, las reglas de calidad y el modelo analítico. Las estrategias de carga son overwrite para las instantáneas y las dimensiones estáticas, replaceWhere para el histórico Bronze, MERGE para la dimensión estación y los hechos, y append para las tablas de auditoría. La calidad se controla en Silver y Gold, con cuarentena, métricas y comprobaciones automáticas que detienen el Job si se detecta un ERROR.
+
+En producción usaríamos CI/CD, pruebas automáticas por entorno, alertas de fallos/controles, trazas de carga, control de Schema/Unity Catalog y permisos mínimos, gestión de secretos si hicieran falta y políticas de retención. Se supervisaría la cuota y el coste de cómputo, así como la calidad y latencia. A 1.000 veces el volumen, pasaríamos a ingesta incremental de archivos con checkpoints, reduciríamos overwrites completos, optimizaríamos el tamaño de archivos y evaluaríamos clustering/particionamiento según patrones de consulta; no se aplican optimizaciones costosas por el tamaño actual.
+
+El proyecto conserva dos instantáneas de precios y no permite inferir series temporales continuas, ventas o causación. La dimensión fecha cubre 2026; no se calcula un calendario de festivos. No hay matching de estaciones entre proveedores. La ubicación histórica no está disponible en el JSON reducido; se utiliza la última conocida (SCD1). La API original no es una fuente reproducible garantizada. Las consultas y las cifras corresponden a las salidas de la entrega, no necesariamente a ejecuciones con nuevos datos.
+
+---
+
+## 10. Equipo y uso de IA
+
+Álvaro: dimensiones, hechos, parametrización y Job. Isaac: controles de calidad y consultas de negocio. Ambos participan en las decisiones, revisión, documentación y preparación de la presentación, con contribución acordada del 50 % cada uno.
+
+Se emplearon ChatGPT y Claude como apoyo a la extracción de fuentes, diagnóstico de la API, dudas y propuestas de código no cubiertas por el material de clase, y para los gráficos.
 
 ---
 
